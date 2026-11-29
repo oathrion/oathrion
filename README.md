@@ -115,6 +115,9 @@ screen, which shows each server and whether it has been used yet. To watch a scr
 first (list, read, a write held for you, receipts verified), from a checkout:
 `npm ci && npm run build && npm run demo:wrap`.
 
+Oathrion's MCP gateway is listed on Glama:
+[glama.ai/mcp/servers/oathrion/oathrion](https://glama.ai/mcp/servers/oathrion/oathrion).
+
 ---
 
 ## Run Oathrion for a team
