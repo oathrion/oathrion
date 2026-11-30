@@ -142,9 +142,20 @@ export interface InClientGrace {
   graceMs: number;
 }
 
+/**
+ * Une demande du hook Claude Code (`local-claude-asks.ts`) : en mode automatique, Claude Code n'a
+ * posé la question à PERSONNE — c'est pour cela que le hook la pose — et le hook n'attend la
+ * réponse que 50 secondes (`OATHRION_HOOK_WAIT_SECONDS`). Ni délai de grâce, ni le calme de
+ * 45 secondes : grâce et calme faisaient 55 secondes, le téléphone sonnait après l'abandon du
+ * hook (tournage du 30 novembre, `notes/envois/TOURNAGE-DEMO.md`).
+ */
+function askedByHook(event: NotificationEvent): boolean {
+  return /^mcp\.claude-code\./.test(String(event.data.action ?? ""));
+}
+
 function afterGrace(grace: InClientGrace | undefined, deliver: (event: NotificationEvent) => Promise<DeliveryResult>, channelId: string) {
   return async (event: NotificationEvent): Promise<DeliveryResult> => {
-    if (grace && grace.asks(event.agentId)) {
+    if (grace && !askedByHook(event) && grace.asks(event.agentId)) {
       await new Promise((done) => setTimeout(done, grace.graceMs));
       if (!(await grace.pending(event.approvalId))) {
         return { channelId, eventId: event.id, at: new Date().toISOString(), ok: true, detail: "decided in the client: no notification" };
@@ -167,10 +178,21 @@ export const PHONE_DELAY_MS = 45_000;
 /** Au plus un son toutes les 30 secondes ; celui du danger passe toujours. */
 export const SOUND_GAP_MS = 30_000;
 
-function phoneDelay(): number {
-  const raw = process.env.OATHRION_LOCAL_PHONE_DELAY_MS;
+/**
+ * Quand le hook attend la réponse : l'ordinateur a 15 secondes, puis le téléphone sonne, et il
+ * reste 35 secondes pour y répondre. `OATHRION_LOCAL_HOOK_PHONE_DELAY_MS` le règle (les essais).
+ */
+export const HOOK_PHONE_DELAY_MS = 15_000;
+
+function msFrom(name: string, fallback: number): number {
+  const raw = process.env[name];
   const ms = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
-  return Number.isFinite(ms) && ms >= 0 ? ms : PHONE_DELAY_MS;
+  return Number.isFinite(ms) && ms >= 0 ? ms : fallback;
+}
+
+function phoneDelay(event?: NotificationEvent): number {
+  const calm = msFrom("OATHRION_LOCAL_PHONE_DELAY_MS", PHONE_DELAY_MS);
+  return event && askedByHook(event) ? Math.min(calm, msFrom("OATHRION_LOCAL_HOOK_PHONE_DELAY_MS", HOOK_PHONE_DELAY_MS)) : calm;
 }
 
 const wait = (ms: number) =>
@@ -420,7 +442,7 @@ export function registerLocalNotifications(
     const toPhone = async (event: NotificationEvent): Promise<DeliveryResult> => {
       /* Devant l'ordinateur, on y décide : le téléphone n'est sollicité que si rien n'est tranché. */
       if (desktopOn()) {
-        await wait(phoneDelay());
+        await wait(phoneDelay(event));
         if (event.approvalId && options.inClient && !(await options.inClient.pending(event.approvalId))) {
           return { channelId: "telegram", eventId: event.id, at: new Date().toISOString(), ok: true, detail: "decided on the computer: the phone was not needed" };
         }

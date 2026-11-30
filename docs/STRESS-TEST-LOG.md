@@ -627,7 +627,7 @@ quatre passages mesurés jusqu'au bout, reçus et exécutions sont restés égau
 ### 5.10 GitHub réel — `verify:launch` et `verify:github`
 
 Credential : jeton GitHub *fine-grained* de l'utilisateur, limité au seul dépôt de test
-`<identifiant retiré>/placet-essai` (Issues R/W, Metadata R), lu depuis
+`<compte-de-test>/<dépôt-de-test>` (Issues R/W, Metadata R), lu depuis
 `~/.config/placet/github-test.env` (600), jamais affiché ; aucune occurrence du préfixe du
 jeton dans les sorties (vérifié à chaque passage).
 
@@ -655,7 +655,7 @@ Credentials de test créés le 21 octobre, chacun lu depuis son fichier
 de l'utilisateur, avec son accord pour chaque création : application Slack « Placet essai »
 dans l'espace `kryxor`, créée depuis un manifeste avec exactement cinq portées de bot
 (`chat:write`, `channels:read`, `channels:history`, `groups:read`, `groups:history`),
-installée et jeton copié **par l'utilisateur** ; canal `#placet-essai` (`C0CB4JUA5C4`) ;
+installée et jeton copié **par l'utilisateur** ; canal `#placet-essai` (`<canal-de-test>`) ;
 espace Linear « Placet essai » (région UE) et son équipe par défaut `PLA`, clé d'API créée
 et copiée **par l'utilisateur**. Aucune connexion Linear ↔ GitHub ou Slack activée, aucune
 invitation, e-mails d'accueil désactivés.
@@ -4288,3 +4288,30 @@ refus du répertoire).
   lira : le lanceur a posé Oathrion dans `~/.claude/plugins/data/oathrion-inline`, et
   « git push --force origin main » a été refusé avant de partir.
 - Tests : 534 sur 534 (`cli/wrap/`, la documentation, les versions, `local-bootstrap`).
+
+### 5.105 Le paquet 0.1.0-preview.8 : le téléphone à temps, la prison qui se nomme
+
+Le 30 novembre 2026, au soir, après le tournage de la vidéo de démo (`rm -rf ~/archives-clients`
+refusé, « would have deleted 1,204 files » ; un push accordé depuis la notification de bureau).
+Le tournage a montré deux défauts, corrigés dans `a7f911f` :
+
+- **Le téléphone sonnait après l'abandon du hook.** Une demande du hook Claude Code (mode auto)
+  attendait la grâce du client (10 s) puis le calme (45 s) : 55 s, pour un hook qui attend 50 s.
+  Désormais, pas de grâce pour ces demandes, et le téléphone après 15 s
+  (`OATHRION_LOCAL_HOOK_PHONE_DELAY_MS`) ; les autres demandes gardent 45 s.
+- **La prison se taisait.** Un `git push` vers un dépôt hors du projet a échoué (« unable to
+  create temporary object directory ») ; Claude a conclu à un disque en lecture seule et proposé
+  `sudo mount -o remount,rw /`. Après un tel échec, dans la prison, le hook ajoute
+  (`additionalContext` de `PostToolUseFailure`, vérifié présent dans Claude Code 2.1.332) que
+  c'est la prison, et de ne rien remonter ni utiliser sudo.
+
+**Vérifié.** Tests : `cli/wrap` et les tests locaux, 732 sur 732 ; types sans erreur ; cohérence
+des versions, 5 sur 5. `npm run build`, puis `npm run pack:oathrion -- --contact
+contact@oathrion.com --security contact@oathrion.com --repo https://github.com/oathrion/oathrion` :
+`dist-npm/oathrion-0.1.0-preview.8.tgz`, 41 fichiers, 2,4 Mo, shasum `352afb21`. **Contenu
+vérifié** : ni `notes/`, ni `relay/`, ni clé privée, aucun identifiant privé ; les deux corrections
+présentes dans `oathrion-hook.mjs` et `oathrion-local.cjs`. **Installé** dans un dossier jetable :
+`oathrion --version` → `0.1.0-preview.8` ; `claude plugin validate --strict` : « Validation
+passed » ; le hook installé, sous `OATHRION_JAILED=1`, après l'échec du push : l'explication de la
+prison. **Pas encore vérifié** : le délai réel du téléphone (Web Push sur Android) une fois la
+préversion installée sur la machine.

@@ -167,6 +167,25 @@ function failureOf(payload: HookPayload): Record<string, unknown> {
   return { failed: true, interrupted: payload.is_interrupt === true, ...(code ? { exitCode: Number(code[1]) } : {}), errorBytes: Buffer.byteLength(error) };
 }
 
+/**
+ * Dans la prison (`oathrion jail`), le système est en LECTURE SEULE hors du projet et de `/tmp` :
+ * une écriture dehors échoue avec une erreur du système, que l'agent prend pour une panne. Le
+ * 30 novembre, Claude a conclu à un disque monté en lecture seule et proposé
+ * `sudo mount -o remount,rw /` (`notes/envois/TOURNAGE-DEMO.md`). Après un tel échec, on lui dit
+ * d'où il vient — au conditionnel : rien ne prouve que l'écriture visait l'extérieur du projet.
+ */
+const WRITE_REFUSED = /read-only file system|EROFS|unable to create|cannot create|could not create|permission denied/i;
+
+export function jailFailureContext(env: NodeJS.ProcessEnv, payload: HookPayload, projectDir: string): string | null {
+  if (env.OATHRION_JAILED !== "1" || payload.hook_event_name !== "PostToolUseFailure") return null;
+  if (!WRITE_REFUSED.test(typeof payload.error === "string" ? payload.error : "")) return null;
+  return (
+    `If this failure is a write outside ${projectDir} and /tmp, it comes from Oathrion's jail, not from the disk: ` +
+    "there, the system is read-only for you, on purpose. Do not try to remount it, change permissions or use sudo. " +
+    "Tell the person what you wanted to write and where: they can do it themselves outside the jail, or move the target into the project or /tmp."
+  );
+}
+
 /** L'issue rapportée par Claude Code, sans la sortie ni le contenu. */
 function outcomeOf(tool: string, response: Record<string, unknown> | undefined): Record<string, unknown> {
   if (!response) return {};
@@ -320,6 +339,8 @@ export async function runClaudeHook(argv: readonly string[], env: NodeJS.Process
     }
     return 0;
   }
+  const jailed = phase === "post" ? jailFailureContext(env, payload, projectDir) : null;
+  if (jailed) out(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: jailed } }));
   const taint = phase === "pre" ? readTaint(env, session) : null;
 
   let judgement: ReturnType<typeof judge> = null;

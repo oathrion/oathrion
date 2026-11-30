@@ -6,6 +6,20 @@ compatibility, and the entry says so.
 
 ## [Unreleased]
 
+## [0.1.0-preview.8] — 2026-11-30
+
+- **Your phone rings in time for Claude Code.** In automatic mode, Claude Code's hook waits
+  50 seconds for a person. Oathrion used to give the question 10 seconds in the client (where
+  nobody had asked it), then wait 45 seconds before the phone: 55 seconds, after the hook had
+  given up. Now the computer is asked at once, the phone after 15 seconds, and 35 are left to
+  answer it. Other requests keep the 45 seconds of calm.
+
+- **The jail says it is the jail.** Outside the project and `/tmp`, the jail is read-only on
+  purpose. When a write failed there, Claude Code saw only the system's error, concluded the disk
+  was read-only, and suggested remounting it with sudo. After such a failure, Oathrion now tells
+  it that the jail refused the write, not to remount anything or use sudo, and to tell you what
+  it wanted to write.
+
 ## [0.1.0-preview.7] — 2026-11-26
 
 - **Oathrion is a Claude Code plugin.** From inside Claude Code:

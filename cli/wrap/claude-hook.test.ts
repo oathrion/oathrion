@@ -199,6 +199,23 @@ describe("le journal", () => {
     expect(readFileSync(journalPath(env), "utf8")).not.toContain("SECRET-DANS-L-ERREUR");
   });
 
+  it("dans la prison, une écriture refusée par le système : l'agent apprend que c'est la prison, pas le disque", async () => {
+    const { env, call, project } = setup();
+    env.OATHRION_JAILED = "1";
+    const failed = { hook_event_name: "PostToolUseFailure", permission_mode: "auto", tool_name: "Bash", tool_use_id: "j1", tool_input: { command: "git push -u origin main" }, error: "Exit code 1\nremote: error: unpacker error: unable to create temporary object directory" };
+    const { lines } = await call("post", failed);
+    expect(lines).toHaveLength(1);
+    const output = (JSON.parse(lines[0]!) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } }).hookSpecificOutput;
+    expect(output.hookEventName).toBe("PostToolUseFailure");
+    expect(output.additionalContext).toContain(`outside ${project} and /tmp, it comes from Oathrion's jail`);
+    expect(output.additionalContext).toContain("Do not try to remount it");
+
+    /* Hors de la prison, ou pour un autre échec : rien n'est ajouté. */
+    expect((await call("post", { ...failed, tool_use_id: "j2", error: "Exit code 1\nfatal: not a git repository" })).lines).toEqual([]);
+    delete env.OATHRION_JAILED;
+    expect((await call("post", { ...failed, tool_use_id: "j3" })).lines).toEqual([]);
+  });
+
   it("la chaîne : intacte, puis cassée par une ligne modifiée ; `oathrion receipts verify` le dit", async () => {
     const { env, call } = setup();
     await call("pre", { tool_name: "Bash", tool_input: { command: "ls" } });

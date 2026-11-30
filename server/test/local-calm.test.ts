@@ -77,10 +77,44 @@ describe("le téléphone, seulement quand il le faut", () => {
     const dir = mkdtempSync(join(tmpdir(), "oathrion-calm-"));
     writeTelegram(dir, { token: "1:x", bot: "b", chatId: 42, userId: 42 });
     const telegram = fakeTelegram();
-    const announce = registerLocalNotifications(new Notifier(), { stateDir: dir, baseUrl: "http://127.0.0.1:1", secret: "s".repeat(48), desktopAllowed: true, popup: false, spawnImpl, phoneFetch: telegram.fetchImpl });
+    const target = new Notifier();
+    const announce = registerLocalNotifications(target, { stateDir: dir, baseUrl: "http://127.0.0.1:1", secret: "s".repeat(48), desktopAllowed: true, popup: false, spawnImpl, phoneFetch: telegram.fetchImpl });
     const sent = () => telegram.calls.filter((c) => c.method === "sendPhoto" || c.method === "sendMessage");
-    return { dir, telegram, announce, sent };
+    return { dir, telegram, announce, sent, target };
   }
+
+  /* Une demande d'approbation, telle que `decision-service.ts` la publie. */
+  const request = (action: string): Omit<NotificationEvent, "id" | "at"> => ({
+    type: "approval.requested",
+    title: `Approval required — ${action}`,
+    summary: "",
+    risk: "high",
+    agentId: "agt_local_claude",
+    agentName: "Claude Code",
+    executionId: "exe_1",
+    approvalId: "apr_1",
+    policyId: null,
+    policyName: null,
+    data: { action, target: "shell:///home/a/demo-app", command: "git push origin main" },
+  });
+
+  it("le hook Claude Code attend la réponse : le téléphone sonne bien avant le calme habituel", async () => {
+    process.env.OATHRION_LOCAL_PHONE_DELAY_MS = "5000";
+    process.env.OATHRION_LOCAL_HOOK_PHONE_DELAY_MS = "60";
+    const { target, sent } = setup(fakeNotifySend("", 5));
+    target.emit(request("mcp.claude-code.shell"));
+    await wait(250);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("une autre demande garde le calme : rien sur le téléphone avant le délai", async () => {
+    process.env.OATHRION_LOCAL_PHONE_DELAY_MS = "5000";
+    process.env.OATHRION_LOCAL_HOOK_PHONE_DELAY_MS = "60";
+    const { target, sent } = setup(fakeNotifySend("", 5));
+    target.emit(request("mcp.fichiers.write_file"));
+    await wait(250);
+    expect(sent()).toEqual([]);
+  });
 
   it("décidé sur l'ordinateur avant le délai : le téléphone ne sonne pas", async () => {
     const { announce, sent } = setup(fakeNotifySend("stop", 5));

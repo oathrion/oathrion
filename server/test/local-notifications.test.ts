@@ -271,7 +271,7 @@ describe("le réglage local, relu à chaque envoi", () => {
 
 describe("la question déjà posée dans le client : la notification attend", () => {
   /* Slack vers une adresse privée : refusé par le canal, donc rien ne part, mais la tentative se voit. */
-  const setup = (asks: boolean, pending: boolean) => {
+  const setup = (asks: boolean, pending: boolean, over: Partial<NotificationEvent> = {}) => {
     const dir = mkdtempSync(join(tmpdir(), "oathrion-notif-grace-"));
     writeFileSync(join(dir, "notifications.json"), JSON.stringify({ desktop: false, slackWebhookUrl: "http://127.0.0.1:9/services/T/B/x" }));
     const target = new Notifier();
@@ -283,7 +283,7 @@ describe("la question déjà posée dans le client : la notification attend", ()
       desktopAllowed: false,
       inClient: { asks: (agentId) => (asked.push(agentId), asks), pending: async () => pending, graceMs: 30 },
     });
-    const { id: _id, at: _at, ...input } = event();
+    const { id: _id, at: _at, ...input } = event(over);
     target.emit(input);
     return { target, asked };
   };
@@ -306,5 +306,11 @@ describe("la question déjà posée dans le client : la notification attend", ()
   it("un client qui ne pose pas la question : la notification part aussitôt", async () => {
     const { target } = setup(false, false);
     expect((await settled(target)).detail).toMatch(/Slack webhook refused/);
+  });
+
+  it("une demande du hook Claude Code : personne ne l'a posée dans le client, elle part aussitôt", async () => {
+    const { target, asked } = setup(true, false, { agentName: "Claude Code", data: { action: "mcp.claude-code.shell", target: "shell:///home/a/demo-app", command: "git push" } });
+    expect((await settled(target)).detail).toMatch(/Slack webhook refused/);
+    expect(asked).toEqual([]);
   });
 });

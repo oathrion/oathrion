@@ -303,6 +303,8 @@ chat's name → *Notifications* → *Sound* → *Oathrion*.
 **When the phone rings.** In front of your computer, you decide there: the phone is asked only
 if nobody decided within 45 seconds. It rings at once for an alert (something read a decoy), or
 when the desktop notification is off (`oathrion notifications desktop off`: « I am away »).
+When Claude Code's hook is waiting for the answer (automatic mode, 50 seconds), the phone rings
+after 15 seconds, so that 35 are left to answer it.
 Whatever you decide, wherever, the others lose their buttons and say where it was decided.
 
 How it works, and what leaves your computer:
@@ -768,7 +770,8 @@ Inside the jail:
 
 - **the system is read-only.** Only the project folder, `/tmp` and the agent's own folders
   (`~/.cursor`, `~/.claude`, `~/.claude.json`, `~/.cache`, `~/.npm`, `~/.config`,
-  `~/.local/share`, `~/.local/state`) can be written;
+  `~/.local/share`, `~/.local/state`) can be written. When a write fails there, Claude Code is
+  told it comes from the jail, not from the disk, and not to try remounting it or using sudo;
 - **your secrets are hidden**: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`,
   `~/.config/gcloud`, `~/.azure`, `~/.docker`, `~/.kube`, `~/.password-store`, `~/.config/op`
   appear empty; `~/.netrc`, `~/.npmrc`, `~/.git-credentials`, `~/.pgpass`, `~/.pypirc` appear
