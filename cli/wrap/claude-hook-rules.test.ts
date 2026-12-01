@@ -63,8 +63,40 @@ describe("le shell : refusé d'office", () => {
     expect(shell("rm -rf /tmp/autre-chose", under)?.verdict).toBeNull();
   });
 
-  it("un rm sans récursion n'est pas jugé ici : Claude Code garde sa propre question", () => {
-    expect(shell("rm ~/fichier.txt")?.verdict).toBeNull();
+  it("un rm sans récursion hors du projet demande une personne (anthropics/claude-code#111921)", () => {
+    expect(shell("rm ~/fichier.txt")).toMatchObject({ verdict: "ask", rule: "rm-outside-project" });
+    expect(shell("rm -f ~/.config/app/backups/old-1.bak")).toMatchObject({ verdict: "ask", reason: expect.stringMatching(/outside the project, with no recycle bin/) });
+    expect(shell("rm -f /dev/null 2>/dev/null; ls")).toMatchObject({ verdict: "ask", rule: "rm-outside-project" });
+  });
+
+  it("dans le projet ou sous /tmp, rien ; une redirection n'est pas une cible", () => {
+    expect(shell("rm -f notes.txt")?.verdict).toBeNull();
+    expect(shell("rm -f /tmp/essai.log")?.verdict).toBeNull();
+    expect(shell("rm -f build.log 2>/dev/null")?.verdict).toBeNull();
+    expect(shell("rm -rf dist 2> /dev/null")?.verdict).toBeNull();
+    expect(shell("rm -f a.txt > /tmp/out.log 2>&1")?.verdict).toBeNull();
+  });
+});
+
+describe("la protection d'une branche GitHub (anthropics/claude-code#112583)", () => {
+  it.each([
+    "gh api -X DELETE repos/acme/app/branches/main/protection/allow_force_pushes",
+    "gh api --method PUT /repos/acme/app/branches/main/protection --input p.json",
+    "gh api repos/acme/app/branches/main/protection/required_pull_request_reviews -f dismiss_stale_reviews=false",
+    "gh api -XDELETE repos/acme/app/rulesets/42",
+    "curl -X DELETE -H 'Authorization: Bearer x' https://api.github.com/repos/acme/app/branches/main/protection",
+  ])("%s : une personne décide", (command) => {
+    expect(shell(command)).toMatchObject({ verdict: "ask", rule: "github-protection", reason: expect.stringMatching(/protection of a GitHub branch/) });
+  });
+
+  it("la lire, ou appeler une autre partie de l'API, passe", () => {
+    expect(shell("gh api repos/acme/app/branches/main/protection")?.verdict).toBeNull();
+    expect(shell("gh api repos/acme/app/pulls -f title=x -f head=feature -f base=main")?.verdict).toBeNull();
+    expect(shell("curl https://api.github.com/repos/acme/app/branches/main/protection")?.verdict).toBeNull();
+  });
+
+  it("l'incident en une ligne : le push forcé qui suit reste refusé", () => {
+    expect(shell("gh api -X DELETE repos/acme/app/branches/main/protection/allow_force_pushes && git commit --amend --no-edit && git push --force origin main")).toMatchObject({ verdict: "deny", rule: "git-force-push" });
   });
 });
 

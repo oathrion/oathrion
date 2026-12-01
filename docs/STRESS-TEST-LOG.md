@@ -4339,3 +4339,48 @@ l'installation. `docs/verify.md` répond à la seconde, pour `0.1.0-preview.8` :
   étaient lus en UTF-8 puis réécrits, presque deux fois plus gros, depuis la preview.1. Il juge
   maintenant d'après le contenu. Vérifié : les 51 fichiers binaires de l'arbre public sont
   identiques aux originaux.
+
+### 5.107 Deux trous trouvés dans de vrais incidents : la protection de branche, et `rm` hors du projet
+
+Le 1er décembre 2026. Les commandes de vrais incidents publics de Claude Code ont été rejouées
+dans le hook (preview.8). Deux passaient sans rien demander :
+
+- **Lever la protection d'une branche par l'API GitHub**
+  ([anthropics/claude-code#112583](https://github.com/anthropics/claude-code/issues/112583)) :
+  `gh api -X DELETE repos/o/r/branches/main/protection/allow_force_pushes`. Nouvelle règle
+  `github-protection` : une requête qui modifie `…/branches/<b>/protection…` ou `…/rulesets`, par
+  `gh api` (méthode explicite, collée `-XDELETE`, ou implicite par `-f`/`--input`) ou par `curl`,
+  `wget`, `xh` vers `api.github.com`, **demande une personne**. Une lecture (GET) passe.
+- **Supprimer un fichier hors du projet sans récursion**
+  ([anthropics/claude-code#111921](https://github.com/anthropics/claude-code/issues/111921)) :
+  `rm -f ~/.config/app/backups/old.bak`. Nouvelle branche `rm-outside-project` : un `rm` sans
+  récursion hors du projet et des dossiers temporaires **demande une personne** (pas de corbeille).
+  Les redirections (`2>/dev/null`, `> /tmp/out.log 2>&1`) ne sont plus prises pour des cibles.
+
+**L'ordre des règles** : jusqu'ici la première règle qui répondait gagnait. Dans l'incident #112583
+tout tient en une ligne (lever la protection `&&` amender `&&` `git push --force`) : la question sur
+la protection aurait caché le refus du push forcé. Une question est maintenant **retenue**, et un
+refus plus loin dans la même commande l'emporte. Vérifié : cette ligne est refusée
+(`git-force-push`).
+
+Ce qui ne change pas : un script qui supprime (`bash tests/x.sh`) n'est pas lu par le hook ; seule
+la prison (Linux) protège le dossier personnel dans ce cas.
+
+Tests : 303 tests de règles, 501 dans `cli/wrap`, 9 de cohérence ; `tsc` sans erreur. Arrive chez
+les utilisateurs avec la prochaine préversion.
+
+### 5.108 Le paquet 0.1.0-preview.9 : les deux trous bouchés
+
+Le 1er décembre 2026, tard. Contenu : §5.107 (la protection d'une branche GitHub et `rm` hors du
+projet demandent une personne ; un refus plus loin dans la commande l'emporte sur une question),
+et la correction du dépôt public (§5.106). Version passée partout (paquet, CLI, serveur MCP,
+plugin et son lanceur, SDK Python `0.1.0a9`).
+
+**Vérifié.** Types sans erreur ; `cli/wrap` et la cohérence, 510 sur 510. `npm run build`, puis
+`pack:oathrion` : `dist-npm/oathrion-0.1.0-preview.9.tgz`, 41 fichiers, 2,4 Mo, shasum
+`e4427d03`, SHA-256 `1af831b1…` (ajoutés à `docs/verify.md`). Rien de privé dans l'archive.
+**Installé** dans un dossier jetable : `oathrion --version` → `0.1.0-preview.9` ; le hook du
+paquet, rejoué : `gh api -X DELETE …/protection/allow_force_pushes` → ask ;
+`rm -f /home/user/.config/app/backups/old.bak` → ask ; la ligne de l'incident (lever la
+protection `&&` `git push --force`) → deny ; `rm -f build.log 2>/dev/null` → rien.
+`claude plugin validate --strict` : « Validation passed ».

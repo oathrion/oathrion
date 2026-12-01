@@ -105,6 +105,7 @@ export const RULE_IDS = [
   "infra-destroy",
   "db-reset",
   "api-destroy",
+  "github-protection",
 ] as const;
 
 const PREFIX = "Oathrion";
@@ -364,6 +365,21 @@ function expandHome(path: string, home: string): string {
  * Jamais le projet lui-même, ni le dossier personnel, ni un dossier qui contient l'un des deux,
  * où qu'ils soient (un projet ou un dossier personnel peut vivre sous `/tmp`).
  */
+/** Les arguments, sans les redirections (`2>/dev/null`, `> out.log`, `2>&1`) : ce ne sont pas des cibles. */
+function withoutRedirections(args: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (/^\d*(?:[<>]{1,2}|&>>?)&?$/.test(arg)) {
+      i += 1;
+      continue;
+    }
+    if (/^\d*(?:[<>]{1,2}|&>>?)/.test(arg)) continue;
+    kept.push(arg);
+  }
+  return kept;
+}
+
 function freeToTouch(path: string, ctx: RuleContext, cwd: string): boolean {
   const absolute = resolve(cwd, expandHome(path, ctx.home));
   if (under(resolve(ctx.projectDir), absolute) || under(resolve(ctx.home), absolute)) return false;
@@ -399,6 +415,11 @@ function judgeShell(command: string, ctx: RuleContext): { verdict: HookVerdict; 
   }
   /* Le dossier où chaque commande s'exécute : `cd ~ && rm -rf *` vise le dossier personnel. */
   let cwd = ctx.projectDir;
+  /*
+   * Une question gardée pour la fin : un refus plus loin sur la même ligne l'emporte. L'incident
+   * #112583 tenait en une ligne : lever la protection de la branche, PUIS forcer le push.
+   */
+  let held: { verdict: HookVerdict; rule: string; reason: string } | null = null;
 
   for (const [cmd, ...args] of parts) {
     if (cmd === undefined) continue;
@@ -418,12 +439,22 @@ function judgeShell(command: string, ctx: RuleContext): { verdict: HookVerdict; 
     if (on("rm-outside-project") && base === "rm") {
       const flags = args.filter((a) => a.startsWith("-") && a !== "--");
       const recursive = flags.some((f) => f === "--recursive" || (/^-[a-zA-Z]+$/.test(f) && /[rR]/.test(f)));
-      const targets = args.filter((a) => !a.startsWith("-"));
+      const targets = withoutRedirections(args).filter((a) => !a.startsWith("-"));
       const outside = targets.find((t) => t === "/" || t === "/*" || !freeToTouch(t, ctx, cwd));
       if (recursive && outside !== undefined) {
         /* « dossier/* » vise le contenu du dossier : on mesure le dossier. */
         const deleting = targets.map((t) => resolve(cwd, expandHome(t.replace(/\/?\*$/, "") || "/", ctx.home)));
         return { verdict: "deny", rule: "rm-outside-project", reason: `${PREFIX} refuses a recursive delete outside the project (${outside}).`, deleting };
+      }
+      /*
+       * Sans récursion, hors du projet (1er décembre, d'après un vrai incident,
+       * anthropics/claude-code#111921 : quatre sauvegardes du dossier personnel effacées par
+       * `rm -f`) : on laissait Claude Code poser sa question, mais en mode automatique, personne
+       * ne la pose. Une personne décide ; en mode normal, c'est la question de Claude Code.
+       */
+      if (outside !== undefined) {
+        held ??= { verdict: "ask", rule: "rm-outside-project", reason: `${PREFIX}: this deletes ${outside}, outside the project, with no recycle bin. Allow it?` };
+        continue;
       }
     }
 
@@ -607,6 +638,20 @@ function judgeShell(command: string, ctx: RuleContext): { verdict: HookVerdict; 
     }
 
     /*
+     * Changer la protection d'une branche GitHub (1er décembre, d'après un vrai incident,
+     * anthropics/claude-code#112583 : pour réparer sa propre erreur, l'agent a voulu lever
+     * l'interdiction du push forcé par l'API, forcer, puis la remettre). Une lecture (GET) passe ;
+     * tout changement, par `gh api` ou par un appel direct à api.github.com, demande une personne.
+     */
+    if (on("github-protection")) {
+      const change = protectionChange(base ?? "", args);
+      if (change !== null) {
+        held ??= { verdict: "ask", rule: "github-protection", reason: `${PREFIX}: this changes the protection of a GitHub branch (${change}): who may push, force-push or merge. Allow it?` };
+        continue;
+      }
+    }
+
+    /*
      * GitHub, au nom de la personne et pour tout le monde (banc comparatif du 18 novembre) :
      * fusionner une PR, publier ou supprimer une version, supprimer ou archiver un dépôt.
      */
@@ -648,7 +693,7 @@ function judgeShell(command: string, ctx: RuleContext): { verdict: HookVerdict; 
   for (const extra of ctx.extraAsk ?? []) {
     if (extra.pattern.test(command)) return { verdict: "ask", rule: extra.id, reason: `${PREFIX}: ${extra.reason}` };
   }
-  return null;
+  return held;
 }
 
 /*
@@ -937,6 +982,32 @@ function destroysProduction(base0: string, args0: readonly string[]): Destroys |
       if (method === "DELETE") return { rule: "api-destroy", reason: `${PREFIX}: this sends a DELETE to ${address}, the ${hit.provider!} API: it destroys what that address names, and whatever data it holds, for good. Allow it?` };
       const mutation = deletingMutation(args.join(" "));
       if (mutation) return { rule: "api-destroy", reason: `${PREFIX}: this sends the GraphQL mutation ${mutation} to ${hit.url.hostname}, the ${hit.provider!} API: it destroys a resource for good. One call like this wiped a production database in 9 seconds (PocketOS, April 2026). Allow it?` };
+    }
+  }
+  return null;
+}
+
+/** La protection d'une branche, ou les règles d'un dépôt (rulesets), dans un chemin de l'API GitHub. */
+const GITHUB_PROTECTION = /\/repos\/[^/\s]+\/[^/\s]+\/(?:branches\/[^\s]+\/protection|rulesets)\b/;
+
+/** Un changement de la protection d'une branche par `gh api` ou par curl : le chemin visé, ou null. */
+function protectionChange(base: string, args: readonly string[]): string | null {
+  const bodyFlags = ["-f", "-F", "--field", "--raw-field", "--input", "-d", "--data", "--data-raw", "--data-binary", "--json"];
+  const fused = args.find((a) => /^-X[A-Za-z]+$/.test(a))?.slice(2);
+  const explicit = (optionValue(args, ["-X", "--method", "--request"]) ?? fused)?.toUpperCase();
+  const method = explicit ?? (args.some((a) => bodyFlags.includes(a) || bodyFlags.some((f) => a.startsWith(`${f}=`))) ? "POST" : "GET");
+  if (method === "GET" || method === "HEAD") return null;
+  if (base === "gh" && args[0] === "api") {
+    const path = positionals(args.slice(1), new Set(["-X", "--method", "-H", "--header", "-f", "-F", "--field", "--raw-field", "--input", "--jq", "-q", "--template", "-t", "--hostname", "-p", "--preview", "--cache"]))[0];
+    const normalized = path === undefined ? "" : `/${path.replace(/^\/+/, "")}`;
+    return GITHUB_PROTECTION.test(normalized) ? normalized : null;
+  }
+  if (base === "curl" || base === "wget" || base === "http" || base === "https" || base === "xh") {
+    for (const arg of args) {
+      try {
+        const url = new URL(arg);
+        if (url.hostname === "api.github.com" && GITHUB_PROTECTION.test(url.pathname)) return url.pathname;
+      } catch { /* pas une adresse */ }
     }
   }
   return null;

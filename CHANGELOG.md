@@ -6,6 +6,30 @@ compatibility, and the entry says so.
 
 ## [Unreleased]
 
+## [0.1.0-preview.9] — 2026-12-01
+
+- **Two holes found in real incidents, closed.** Replaying the commands of public Claude Code
+  incidents through the hook showed two that went through without a question. Both now ask a
+  person:
+  - changing a GitHub branch's protection or rulesets (`gh api -X DELETE
+    repos/…/branches/main/protection/…`, or the same request with `curl` to `api.github.com`),
+    which an agent did to force a push it had been refused
+    ([anthropics/claude-code#112583](https://github.com/anthropics/claude-code/issues/112583)).
+    Reading the protection still goes through;
+  - deleting a file outside the project without `-r` (`rm -f ~/…/backups/old.bak`): there is no
+    recycle bin ([anthropics/claude-code#111921](https://github.com/anthropics/claude-code/issues/111921)).
+    Inside the project and `/tmp`, nothing changes, and `2>/dev/null` is no longer taken for a
+    file to delete.
+
+- **A refusal is no longer hidden by a question.** The first rule that answered used to win. In
+  one line, lifting a branch's protection then forcing the push would have been asked, not
+  refused. A question now waits for the rest of the command, and a refusal further on wins.
+
+- **The public repository's sounds and video are whole again.** Since preview.1, the script that
+  prepares the public tree read `.wav`, `.mp3` and `.webm` files as text and wrote them back
+  damaged. It now judges text by its content. The npm package was never affected. How to check
+  the package without trusting us: [docs/verify.md](docs/verify.md).
+
 ## [0.1.0-preview.8] — 2026-11-30
 
 - **Your phone rings in time for Claude Code.** In automatic mode, Claude Code's hook waits

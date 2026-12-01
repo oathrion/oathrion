@@ -4,7 +4,8 @@ Oathrion checks Claude Code's own shell commands and file edits **before they ru
 
 - the most dangerous are **refused**: a recursive delete outside the project, a forced push, a
   script piped from the internet into a shell, a write outside the project;
-- risky ones **ask you** first: a push, a publish, a hard reset, destroying data in a database;
+- risky ones **ask you** first: a push, a publish, a hard reset, destroying data in a database,
+  deleting a file outside the project, changing a GitHub branch's protection;
 - everything else goes through, and every checked action is written to a tamper-evident
   journal on your machine.
 

@@ -93,7 +93,8 @@ the notifications, the console.
   each call then waits for your approval;
 - **Claude Code's own shell and file edits are checked too**, by local rules: a few dangerous
   commands refused (`rm -rf` outside the project, `git push --force`, `curl … | sh`, writes
-  outside the project), a push or a publish asked, everything kept in a separate journal.
+  outside the project), a push, a publish, a delete outside the project or a change to a
+  GitHub branch's protection asked, everything kept in a separate journal.
   Cursor's own tools, and Claude Code's file reads, are not checked;
 - **every executed call leaves a receipt**: `oathrion receipts verify` re-reads the chain, and
   the console's **Activity** screen shows everything your agents did on one timeline, with an

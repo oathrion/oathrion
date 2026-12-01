@@ -444,6 +444,8 @@ removed: two hooks would check each command twice, and ask you twice in auto mod
 | a write or edit outside the project and the temporary folders | refused |
 | a write or edit of `.claude/settings*.json`, `.mcp.json`, `~/.claude.json` or `~/.oathrion/` | refused: the agent cannot switch off its own guard rails |
 | `git push`, `npm`/`pnpm`/`yarn`/`cargo publish` | Claude Code asks you, with Oathrion's reason |
+| `rm` without recursion on a file outside the project and the temporary folders (no recycle bin) | Claude Code asks you |
+| changing a GitHub branch's protection or rulesets (`gh api -X DELETE …/branches/main/protection`, the same with `curl` to `api.github.com`) | Claude Code asks you |
 | replacing an existing file that git does not track (`Write`) | Claude Code asks you |
 | anything else | nothing: Claude Code decides as usual |
 
