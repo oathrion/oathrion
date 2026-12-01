@@ -38,6 +38,10 @@ shows the red one, when something reads a fake secret.
 npx oathrion
 ```
 
+Before you let it between your agents and their tools, you can
+[check the package without trusting us](docs/verify.md): its hashes, what it contains, why some
+strings look like secrets, and how to rebuild it.
+
 The first run downloads Oathrion: about a minute. Then it finds your agents and their MCP
 servers, shows you the list, and after one Enter:
 

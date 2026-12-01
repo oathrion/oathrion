@@ -141,7 +141,18 @@ if (keptGit) for (const entry of readdirSync(OUT)) if (entry !== ".git") rmSync(
 if (!keptGit) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 const report = new Map<number, Map<string, number>>();
-const isText = (path: string) => !/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf|zip|gz|tgz|db|sqlite)$/i.test(path);
+/*
+ * Texte d'après le CONTENU, pas seulement l'extension : un son (`.wav`, `.mp3`) ou une vidéo
+ * (`.webm`) lus en UTF-8 puis réécrits sortaient abîmés, presque deux fois plus gros. Les sons et
+ * la vidéo du dépôt public l'étaient depuis la preview.1 (trouvé le 1er décembre, en reconstruisant
+ * le paquet depuis le dépôt public, `docs/verify.md`). Un octet nul, ou un contenu qui ne se relit
+ * pas à l'identique en UTF-8 : binaire, copié tel quel.
+ */
+const isText = (path: string) => {
+  if (/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|pdf|zip|gz|tgz|db|sqlite|wav|mp3|ogg|webm|mp4)$/i.test(path)) return false;
+  const bytes = readFileSync(join(ROOT, path));
+  return !bytes.includes(0) && Buffer.from(bytes.toString("utf8"), "utf8").equals(bytes);
+};
 for (const path of published) {
   const target = join(OUT, path);
   mkdirSync(dirname(target), { recursive: true });

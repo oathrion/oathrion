@@ -4314,4 +4314,28 @@ présentes dans `oathrion-hook.mjs` et `oathrion-local.cjs`. **Installé** dans 
 `oathrion --version` → `0.1.0-preview.8` ; `claude plugin validate --strict` : « Validation
 passed » ; le hook installé, sous `OATHRION_JAILED=1`, après l'échec du push : l'explication de la
 prison. **Pas encore vérifié** : le délai réel du téléphone (Web Push sur Android) une fois la
-préversion installée sur la machine.
+préversion installée sur la machine. **Publié par le fondateur** le 30 novembre, vers 23 h 45 : `latest` = `0.1.0-preview.8`, shasum `352afb21`, le même que le paquet vérifié.
+
+### 5.106 Vérifier Oathrion sans nous croire, et le dépôt public qui abîmait les sons
+
+Le 1er décembre 2026. Le premier testeur (Sajjad Hasan) pose deux conditions pour faire confiance à
+un outil placé entre un agent et ses outils : un test indépendant publié, et un paquet sans scripts
+de test ni secrets factices que les scanners signalent, avec une empreinte vérifiable avant
+l'installation. `docs/verify.md` répond à la seconde, pour `0.1.0-preview.8` :
+
+- **Installé depuis npm** dans un dossier vide : `npm audit signatures` → 53 paquets sur 53 avec une
+  signature du registre vérifiée, dont 4 avec une attestation ; `npm audit --omit=dev` → 0 faille ;
+  un seul script d'installation dans tout l'arbre, celui de `better-sqlite3`.
+- **Les chaînes qui ressemblent à des secrets** (`AKIA…`, `ghp_…`, `xoxb-…`, `sk_test_…`,
+  `changeme`) : relevées une à une, avec leur source ; ce sont des motifs de détection, des pièges
+  générés chez l'utilisateur, l'aide des connecteurs et la liste des mots de passe faibles refusés.
+  Aucune clé privée.
+- **Reconstruire depuis le dossier de travail** : la même archive, `352afb21`, au bit près.
+  **Depuis le dépôt public** (`08874aa`) : les trois programmes identiques au bit près
+  (empreintes publiées), mais pas l'archive (`402ba0f6`) : la console embarque l'adresse de contact
+  (écrite dans le dépôt public, posée à l'assemblage dans le dossier de travail), et les sons et la
+  vidéo du dépôt public étaient **abîmés**.
+- **Le bug** : `script/prepare-public.ts` jugeait le texte à l'extension ; `.wav`, `.mp3`, `.webm`
+  étaient lus en UTF-8 puis réécrits, presque deux fois plus gros, depuis la preview.1. Il juge
+  maintenant d'après le contenu. Vérifié : les 51 fichiers binaires de l'arbre public sont
+  identiques aux originaux.
