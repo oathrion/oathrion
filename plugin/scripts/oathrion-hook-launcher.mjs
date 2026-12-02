@@ -23,7 +23,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 /* The Oathrion version this plugin runs. It moves with each release (version-coherence test). */
-export const OATHRION_VERSION = "0.1.0-preview.9";
+export const OATHRION_VERSION = "0.1.0-preview.10";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.CLAUDE_PLUGIN_ROOT?.trim() || join(HERE, "..");

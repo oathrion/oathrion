@@ -6,6 +6,13 @@ compatibility, and the entry says so.
 
 ## [Unreleased]
 
+## [0.1.0-preview.10] — 2026-12-02
+
+- **Ready for the official MCP Registry.** The package now carries `mcpName`
+  (`io.github.oathrion/oathrion`), and the repository a `server.json` that describes Oathrion as
+  it runs: `oathrion wrap -- <the server to govern>`. Nothing else changes: the hook, the rules
+  and the gateway are those of preview.9.
+
 ## [0.1.0-preview.9] — 2026-12-01
 
 - **Two holes found in real incidents, closed.** Replaying the commands of public Claude Code

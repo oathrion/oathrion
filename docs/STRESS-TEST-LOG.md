@@ -4384,3 +4384,17 @@ paquet, rejoué : `gh api -X DELETE …/protection/allow_force_pushes` → ask ;
 `rm -f /home/user/.config/app/backups/old.bak` → ask ; la ligne de l'incident (lever la
 protection `&&` `git push --force`) → deny ; `rm -f build.log 2>/dev/null` → rien.
 `claude plugin validate --strict` : « Validation passed ».
+
+### 5.109 Le paquet 0.1.0-preview.10 : prêt pour le registre MCP officiel
+
+Le 2 décembre 2026, vers 1 h. Une seule différence avec la preview.9 : le `package.json` du
+paquet porte `mcpName` (`io.github.oathrion/oathrion`), lu depuis le `server.json` du dépôt, que
+le registre exige pour prouver que le paquet est bien ce serveur. `server.json` est validé contre
+le schéma officiel `2025-12-11` (et le même validateur refuse un fichier faux : description de
+120 caractères, transport manquant). Le test de cohérence des versions couvre `server.json`.
+
+**Vérifié.** Types sans erreur ; `cli/wrap` et la cohérence, 511 sur 511. `pack:oathrion` :
+41 fichiers, shasum `2fe4c1bf`, SHA-256 `0c231189…` (ajoutés à `docs/verify.md`), rien de privé.
+Installé dans un dossier jetable : `0.1.0-preview.10`, le hook pose toujours la question sur la
+protection d'une branche, `claude plugin validate --strict` passe. **Pas encore vérifié** : que le
+registre accepte une version `-preview` (sa documentation ne le dit pas).

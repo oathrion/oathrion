@@ -144,6 +144,8 @@ writeFileSync(
       files: ["oathrion.mjs", "oathrion-hook.mjs", "oathrion-local.cjs", "public", ".claude-plugin", "hooks", "scripts", "LICENSE", "NOTICE", "README.md"],
       engines: { node: ">=22" },
       keywords: ["mcp", "model-context-protocol", "ai-agents", "governance", "approval", "audit"],
+      /* La preuve, pour le registre MCP officiel, que ce paquet est bien le serveur décrit par `server.json`. */
+      mcpName: (JSON.parse(readFileSync(join(ROOT, "server.json"), "utf8")) as { name: string }).name,
       /* Les liens de la page npm : sans eux, rien n'y mène au dépôt ni au site. */
       ...(REPO ? { homepage: "https://oathrion.com", repository: { type: "git", url: `git+${REPO}.git` }, bugs: { url: `${REPO}/issues` } } : {}),
       dependencies,

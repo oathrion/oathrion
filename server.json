@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oathrion/oathrion",
+  "title": "Oathrion",
+  "description": "Govern any MCP server: reads pass, writes wait for a person, every executed call leaves a receipt.",
+  "repository": {
+    "url": "https://github.com/oathrion/oathrion",
+    "source": "github"
+  },
+  "websiteUrl": "https://oathrion.com",
+  "version": "0.1.0-preview.10",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "oathrion",
+      "version": "0.1.0-preview.10",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        { "type": "positional", "value": "wrap" },
+        { "type": "positional", "value": "--" },
+        {
+          "type": "positional",
+          "valueHint": "server_command",
+          "description": "The MCP server to govern, as you would run it, e.g. npx -y @modelcontextprotocol/server-github",
+          "isRequired": true,
+          "isRepeated": true
+        }
+      ]
+    }
+  ]
+}

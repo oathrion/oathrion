@@ -14,6 +14,7 @@ install, and write to contact@oathrion.com.
 
 | Version | npm shasum (SHA-1) | SHA-256 of the `.tgz` | npm integrity (SHA-512) |
 |---|---|---|---|
+| `0.1.0-preview.10` | `2fe4c1bfdf89fd8b26eb75960f4539b93565f4b9` | `0c231189bacb8440784e4d9970f2fc337f838d2ca2f6c7d136f8db3b2053f921` | `sha512-TLzQ8IV7pUPuAnUbSNN7cFce2gCnu7HoWGFezbva9cKnha0vCy+HfC0k10Xyy61PZ5dAUcgt4OOVxpDfRuAM6w==` |
 | `0.1.0-preview.9` | `e4427d03c6db55f6bd4192518b5e1a50ab539724` | `1af831b1b19eed8ab45caf914c9fefddd6408a7f5d81ea8acf175e448647ad4d` | `sha512-BWhQhpDhdEw6tiqyx8fjRKSEAjj6lxFN5Hsb+46s2yIUJwP5x6W3ixuEHBcEftGBC7MHMfksyIFFEn4DxZK98w==` |
 | `0.1.0-preview.8` | `352afb21eca67908db75f3928915ad844762b3fd` | `8df791854b4cf3ae3598dd4b65510b27ae679bbc9b086252abb6fc341eedd39d` | `sha512-WhPPcnHpWwvXdikQYdV3KQHBOcORV84RunP4wVFSQmfYzmoRqVeA3xlOkBtXTEgZdxGwCs9wN8WVW6MK1y0XBA==` |
 
